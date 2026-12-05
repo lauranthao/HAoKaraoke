@@ -10,45 +10,51 @@ struct RecordingsView: View {
 
     var body: some View {
         NavigationStack {
-            if store.recordings.isEmpty {
-                VStack(spacing: 16) {
-                    ZStack {
-                        Circle()
-                            .fill(.quaternary)
-                            .frame(width: 96, height: 96)
-                        Image(systemName: "music.note.list")
-                            .font(.system(size: 40))
-                            .foregroundStyle(.secondary)
-                    }
-                    VStack(spacing: 6) {
-                        Text("还没有作品，去唱一首吧")
-                            .font(.headline)
-                        Text("唱完的录音会存在本机")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                List {
-                    Section {
-                        ForEach(store.recordings) { recording in
-                            RecordingRow(
-                                recording: recording,
-                                isPlaying: playingID == recording.id,
-                                fileURL: store.fileURL(for: recording),
-                                onTogglePlay: { togglePlay(recording) },
-                                onDelete: { deleting = recording }
-                            )
+            VStack(alignment: .leading, spacing: 0) {
+                Text("作品")
+                    .font(.system(size: 34, weight: .bold))
+                    .padding(.horizontal)
+                    .padding(.top, 8)
+
+                if store.recordings.isEmpty {
+                    VStack(spacing: 16) {
+                        ZStack {
+                            Circle()
+                                .fill(.quaternary)
+                                .frame(width: 96, height: 96)
+                            Image(systemName: "music.note.list")
+                                .font(.system(size: 40))
+                                .foregroundStyle(.secondary)
                         }
-                    } header: {
-                        Text("共 \(store.recordings.count) 首 · 总时长 \(totalDurationText)")
+                        VStack(spacing: 6) {
+                            Text("还没有作品，去唱一首吧")
+                                .font(.headline)
+                            Text("唱完的录音会存在本机")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    List {
+                        Section {
+                            ForEach(store.recordings) { recording in
+                                RecordingRow(
+                                    recording: recording,
+                                    isPlaying: playingID == recording.id,
+                                    fileURL: store.fileURL(for: recording),
+                                    onTogglePlay: { togglePlay(recording) },
+                                    onDelete: { deleting = recording }
+                                )
+                            }
+                        } header: {
+                            Text("共 \(store.recordings.count) 首 · 总时长 \(totalDurationText)")
+                        }
+                    }
+                    .listStyle(.plain)
                 }
-                .listStyle(.plain)
             }
         }
-        .navigationTitle("作品")
         .confirmationDialog(
             "删除这首作品？",
             isPresented: Binding(
