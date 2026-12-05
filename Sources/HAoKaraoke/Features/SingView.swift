@@ -53,9 +53,9 @@ struct SingView: View {
         .padding()
     }
 
+    @ViewBuilder
     private var lyricsArea: some View {
-        Group {
-            switch session.state {
+        switch session.state {
             case .loading:
                 VStack(spacing: 12) {
                     ProgressView("正在加载伴奏…")
@@ -106,7 +106,6 @@ struct SingView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-        }
     }
 
     private func lyricLine(_ line: LyricLine, isCurrent: Bool) -> some View {
