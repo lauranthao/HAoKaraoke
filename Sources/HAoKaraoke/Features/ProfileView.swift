@@ -25,13 +25,13 @@ struct ProfileView: View {
                     HStack {
                         Text("版本")
                         Spacer()
-                        Text("0.1.0 (2)")
+                        Text("0.1.0 (3)")
                             .foregroundStyle(.secondary)
                     }
                     HStack {
                         Text("伴奏来源")
                         Spacer()
-                        Text("网易音乐、酷狗音乐")
+                        Text("网易音乐")
                             .foregroundStyle(.secondary)
                     }
                 } header: {

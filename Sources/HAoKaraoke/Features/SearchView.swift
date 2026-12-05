@@ -113,7 +113,7 @@ struct SearchView: View {
             VStack(spacing: 6) {
                 Text("搜一首歌，唱它的伴奏")
                     .font(.headline)
-                Text("伴奏来自网易和酷狗，点一首就开唱")
+                Text("伴奏来自网易，点一首就开唱")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

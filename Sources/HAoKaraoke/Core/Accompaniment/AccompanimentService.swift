@@ -1,17 +1,14 @@
 import Foundation
 
-/// 伴奏搜索入口：网易 + 酷狗并行搜“歌名 伴奏”。
-/// QQ 在本机服务器上被挡，v1 不接，接入后单独再验。
+/// 伴奏搜索入口：只走网易。
+/// 酷狗的 play/getdata 接口取不到可播地址（Phase 1 已证实），
+/// 酷狗结果永远进不了唱歌页，搜出来也是死路，先不接；
+/// 等哪天有能验通的取地址路子再加回来。
 enum AccompanimentService {
-    /// 搜伴奏：两个平台并行，各自去重；结果标清来源、演唱者、版本名。
-    /// 一个平台挂了不影响另一个。
+    /// 搜伴奏：网易搜“歌名 伴奏”，结果标清来源、演唱者、版本名。
     static func search(song: String) async -> [AccompanimentTrack] {
         let query = song.contains("伴奏") ? song : song + " 伴奏"
-        async let netease = try? NetEaseAccompaniment.search(query: query)
-        async let kugou = try? KugouAccompaniment.search(query: query)
-        let neteaseTracks = await netease ?? []
-        let kugouTracks = await kugou ?? []
-        return neteaseTracks + kugouTracks
+        return (try? await NetEaseAccompaniment.search(query: query)) ?? []
     }
 
     /// 给一条伴奏取能播的地址：按来源走对应的档位逻辑。
