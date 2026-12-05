@@ -45,6 +45,17 @@ final class KaraokeSession: ObservableObject {
     @Published private(set) var lyricsMessage: String?
     @Published private(set) var errorMessage: String?
     @Published private(set) var savedRecording: Recording?
+    /// 实时音高（Hz）：只显示用户自己的音高，不判分。
+    @Published private(set) var livePitchHz: Double?
+    /// 最近 10 秒的音高轨迹：(播放位置秒, 频率 Hz)。
+    @Published private(set) var pitchHistory: [(time: TimeInterval, hz: Double)] = []
+    /// 是否正在播原唱（false = 伴奏）。原唱是同一首歌的原唱版，按当前进度切过去。
+    @Published private(set) var isOriginalVocal = false
+    @Published private(set) var originalLoading = false
+    @Published private(set) var originalError: String?
+    @Published var volume: Double = 1.0 {
+        didSet { playerNode?.volume = Float(volume) }
+    }
     @Published var reverb: ReverbPreset = .none {
         didSet { applyReverb() }
     }
@@ -61,13 +72,21 @@ final class KaraokeSession: ObservableObject {
     private var pitchNode: AVAudioUnitTimePitch?
     private var reverbNode: AVAudioUnitReverb?
     private var accompanimentFile: AVAudioFile?
+    /// 原唱文件（懒加载，点“原唱”时才取）；nil 表示还没取到。
+    private var originalFile: AVAudioFile?
+    /// 当前在播的文件：伴奏或原唱。切歌/切原唱时一起换。
+    private var playingFile: AVAudioFile?
     private var mixFormat: AVAudioFormat?
     private var inputFormat: AVAudioFormat?
     private var scheduled = false
     private var timer: AnyCancellable?
     private var recordingStartDate: Date?
     private var resolved: ResolvedAccompaniment?
+    /// 播放计时用 wall-clock：伴奏/原唱切换时节点时间线会变，wall-clock 不受影响。
+    private var playStartDate: Date?
+    private var playStartOffset: TimeInterval = 0
 
+    private let pitchTracker = PitchTracker()
     private let mixSlot = WriterSlot()
     private let drySlot = WriterSlot()
 
@@ -78,16 +97,24 @@ final class KaraokeSession: ObservableObject {
         self.resolved = resolved
         state = .loading
         errorMessage = nil
+        isOriginalVocal = false
+        originalFile = nil
+        originalError = nil
+        pitchTracker.reset()
+        pitchHistory = []
+        livePitchHz = nil
         do {
             let localURL = try await downloadAccompaniment(from: resolved.url, trackID: resolved.track.id)
             let audioFile = try AVAudioFile(forReading: localURL)
             accompanimentFile = audioFile
+            playingFile = audioFile
             duration = Double(audioFile.length) / audioFile.processingFormat.sampleRate
             lyrics = await LyricsService.fetchLyrics(for: resolved.track)
             if lyrics == nil {
                 lyricsMessage = "这首歌没有歌词"
             }
             try setupEngine(audioFormat: audioFile.processingFormat)
+            pitchTracker.setCurrentTimeProvider { [weak self] in self?.currentTime ?? 0 }
             state = .ready
         } catch {
             state = .idle
@@ -145,6 +172,7 @@ final class KaraokeSession: ObservableObject {
 
         engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: inputFormat) { [weak self] buffer, _ in
             self?.drySlot.write(buffer)
+            self?.pitchTracker.feed(buffer: buffer)
         }
 
         engine.prepare()
@@ -161,10 +189,11 @@ final class KaraokeSession: ObservableObject {
     // MARK: - 播放
 
     func togglePlay() {
-        guard let player = playerNode, let file = accompanimentFile else { return }
+        guard let player = playerNode, let file = playingFile else { return }
         if state == .playing {
             player.pause()
             state = .ready
+            stopTimer()
             return
         }
         guard state == .ready else { return }
@@ -180,6 +209,7 @@ final class KaraokeSession: ObservableObject {
     }
 
     private func songDidFinish() {
+        stopTimer()
         if state == .recording {
             stopRecording()
             return
@@ -191,12 +221,76 @@ final class KaraokeSession: ObservableObject {
         }
     }
 
+    // MARK: - 原唱 / 伴唱切换
+
+    /// 原唱和伴奏来回切：按当前进度切，歌词位置不动。
+    /// 原唱第一次点时才去取地址（要多下一份原唱音频），拿不到就明说、不切。
+    func toggleOriginalVocal() async {
+        guard state == .playing || state == .recording || state == .ready else { return }
+        if isOriginalVocal {
+            switchToFile(accompanimentFile, original: false)
+            return
+        }
+        if originalFile == nil {
+            originalLoading = true
+            originalError = nil
+            var fetchedURL: URL?
+            if let track = resolved?.track {
+                fetchedURL = await NetEaseAccompaniment.resolveOriginalURL(title: track.title, artist: track.artist)
+            }
+            if let url = fetchedURL, let track = resolved?.track {
+                do {
+                    let localURL = try await downloadAccompaniment(from: url, trackID: track.id + "-orig")
+                    originalFile = try AVAudioFile(forReading: localURL)
+                } catch {
+                    originalLoading = false
+                    originalError = "这首歌拿不到原唱，先唱伴奏"
+                    return
+                }
+            } else {
+                originalLoading = false
+                originalError = "这首歌拿不到原唱，先唱伴奏"
+                return
+            }
+            originalLoading = false
+        }
+        switchToFile(originalFile, original: true)
+    }
+
+    /// 切到另一份音频的同一进度。原唱和伴奏是不同版本，长度可能差一点，
+    /// 进度按伴奏的总时长显示，播完以实际那份音频的结尾为准。
+    private func switchToFile(_ file: AVAudioFile?, original: Bool) {
+        guard let player = playerNode, let file else { return }
+        let now = currentTime
+        player.stop()
+        player.reset()
+        scheduled = false
+        let startFrame = AVAudioFramePosition(now * file.processingFormat.sampleRate)
+        let remaining = AVAudioFrameCount(max(0, Int64(file.length) - startFrame))
+        guard remaining > 0 else {
+            songDidFinish()
+            return
+        }
+        player.scheduleSegment(file, startingFrame: startFrame, frameCount: remaining, at: nil) { [weak self] in
+            Task { @MainActor in self?.songDidFinish() }
+        }
+        scheduled = true
+        playingFile = file
+        isOriginalVocal = original
+        // 换了音源，计时从当前点续上（wall-clock，不依赖节点时间线）。
+        playStartOffset = now
+        playStartDate = Date()
+        if state == .playing || state == .recording {
+            player.play()
+        }
+    }
+
     // MARK: - 录唱
 
     /// 从头开始唱并录音。录音开始前先要麦克风权限。
     func startRecording() async {
         guard let player = playerNode,
-              let file = accompanimentFile,
+              let file = playingFile,
               let resolved = resolved,
               state == .ready || state == .playing else { return }
         let granted = await requestRecordPermission()
@@ -227,13 +321,42 @@ final class KaraokeSession: ObservableObject {
             }
             scheduled = true
             recordingStartDate = Date()
+            stopTimer()
             currentTime = 0
+            pitchTracker.reset()
+            pitchHistory = []
+            livePitchHz = nil
             player.play()
             state = .recording
             startTimer()
         } catch {
             errorMessage = "录音开始失败：\(error.localizedDescription)"
         }
+    }
+
+    /// 重录：丢掉正在录的这一遍（文件还没进作品库，直接删），从头再唱。
+    func restartRecording() async {
+        guard state == .recording else {
+            await startRecording()
+            return
+        }
+        playerNode?.stop()
+        playerNode?.reset()
+        scheduled = false
+        stopTimer()
+        mixSlot.flush()
+        drySlot.flush()
+        mixSlot.set(nil)
+        drySlot.set(nil)
+        if let mixURL { try? FileManager.default.removeItem(at: mixURL) }
+        if let dryURL { try? FileManager.default.removeItem(at: dryURL) }
+        recordingID = nil
+        mixURL = nil
+        dryURL = nil
+        recordingStartDate = nil
+        currentTime = 0
+        state = .ready
+        await startRecording()
     }
 
     func stopRecording() {
@@ -309,6 +432,7 @@ final class KaraokeSession: ObservableObject {
         engine?.inputNode.removeTap(onBus: 0)
         mixSlot.set(nil)
         drySlot.set(nil)
+        pitchTracker.isActive = false
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         engine = nil
         playerNode = nil
@@ -326,9 +450,12 @@ final class KaraokeSession: ObservableObject {
 
     private func startTimer() {
         if timer != nil { return }
+        playStartOffset = currentTime
+        playStartDate = Date()
+        pitchTracker.isActive = true
         timer = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect().sink { [weak self] _ in
             Task { @MainActor in
-                self?.currentTime = self?.playerTime() ?? 0
+                self?.tick()
             }
         }
     }
@@ -336,13 +463,17 @@ final class KaraokeSession: ObservableObject {
     private func stopTimer() {
         timer?.cancel()
         timer = nil
+        playStartDate = nil
+        pitchTracker.isActive = false
     }
 
-    private func playerTime() -> TimeInterval {
-        guard let player = playerNode,
-              let nodeTime = player.lastRenderTime,
-              let playerTime = player.playerTime(forNodeTime: nodeTime) else { return 0 }
-        return TimeInterval(playerTime.sampleTime) / playerTime.sampleRate
+    /// 0.1 秒一跳：wall-clock 推进度（切原唱/暂停都不受节点时间线影响），顺带抄一份音高。
+    private func tick() {
+        if let start = playStartDate {
+            currentTime = min(playStartOffset + Date().timeIntervalSince(start), duration)
+        }
+        livePitchHz = pitchTracker.currentHz
+        pitchHistory = pitchTracker.history
     }
 
     private func aacSettings(format: AVAudioFormat) -> [String: Any] {

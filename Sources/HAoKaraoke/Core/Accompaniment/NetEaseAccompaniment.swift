@@ -74,6 +74,19 @@ enum NetEaseAccompaniment {
         return (url, br, level, type)
     }
 
+    /// 取原唱地址：搜歌名（不带“伴奏”），取第一条名字里不含“伴奏”的原唱，再按档位取地址。
+    /// 拿不到就返回 nil——调用方明说，不进假原唱。
+    static func resolveOriginalURL(title: String, artist: String) async -> URL? {
+        guard let tracks = try? await search(query: title, accompanimentOnly: false) else { return nil }
+        let firstArtist = artist.components(separatedBy: " / ").first ?? artist
+        let original = tracks.first { track in
+            !track.title.contains("伴奏")
+                && (firstArtist.isEmpty || track.artist.contains(firstArtist) || firstArtist.contains(track.artist))
+        } ?? tracks.first { !$0.title.contains("伴奏") }
+        guard let original else { return nil }
+        return await resolveBestURL(track: original)?.url
+    }
+
     /// 从高档往低档试，拿到能播的地址就停。全部档位都拿不到时返回 nil。
     static func resolveBestURL(track: AccompanimentTrack) async -> ResolvedAccompaniment? {
         guard let trackID = Int(track.remoteID) else { return nil }

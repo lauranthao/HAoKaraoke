@@ -16,10 +16,15 @@ struct CoverTile: View {
         (.cyan, .blue),
     ]
 
-    private var gradient: LinearGradient {
+    /// 同一首歌的渐变色对，唱歌页背景复用它，保证封面和背景是同一套颜色。
+    static func gradientColors(for title: String) -> (Color, Color) {
         var sum = 0
         for scalar in title.unicodeScalars { sum = sum &+ Int(scalar.value) }
-        let pair = Self.gradients[sum % Self.gradients.count]
+        return gradients[sum % gradients.count]
+    }
+
+    private var gradient: LinearGradient {
+        let pair = Self.gradientColors(for: title)
         return LinearGradient(colors: [pair.0, pair.1], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 

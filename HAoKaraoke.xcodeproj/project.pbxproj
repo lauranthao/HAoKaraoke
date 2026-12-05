@@ -29,6 +29,8 @@
 		100000000000000000000141 /* TierLabelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000121 /* TierLabelTests.swift */; };
 		100000000000000000000142 /* AccompanimentDedupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000122 /* AccompanimentDedupTests.swift */; };
 		100000000000000000000144 /* CoverTile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000143 /* CoverTile.swift */; };
+		100000000000000000000145 /* PitchTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000125 /* PitchTracker.swift */; };
+		100000000000000000000146 /* PitchTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100000000000000000000126 /* PitchTrackerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -61,6 +63,8 @@
 		100000000000000000000120 /* LyricsParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricsParserTests.swift; sourceTree = "<group>"; };
 		100000000000000000000121 /* TierLabelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TierLabelTests.swift; sourceTree = "<group>"; };
 		100000000000000000000122 /* AccompanimentDedupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccompanimentDedupTests.swift; sourceTree = "<group>"; };
+		100000000000000000000125 /* PitchTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchTracker.swift; sourceTree = "<group>"; };
+		100000000000000000000126 /* PitchTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PitchTrackerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -76,12 +80,12 @@
 		100000000000000000000014 /* Features */ = {isa = PBXGroup; children = (100000000000000000000032 /* SingView.swift */, 100000000000000000000033 /* RecordingsView.swift */, 100000000000000000000034 /* ProfileView.swift */, 100000000000000000000119 /* SearchView.swift */, 100000000000000000000143 /* CoverTile.swift */); path = Features; sourceTree = "<group>"; };
 		100000000000000000000015 /* Resources */ = {isa = PBXGroup; children = (100000000000000000000035 /* Info.plist */, 100000000000000000000036 /* Assets.xcassets */, 100000000000000000000037 /* PrivacyInfo.xcprivacy */); path = Resources; sourceTree = "<group>"; };
 		100000000000000000000016 /* Tests */ = {isa = PBXGroup; children = (100000000000000000000017 /* HAoKaraokeTests */); path = Tests; sourceTree = "<group>"; };
-		100000000000000000000017 /* HAoKaraokeTests */ = {isa = PBXGroup; children = (100000000000000000000038 /* HAoKaraokeTests.swift */, 100000000000000000000120 /* LyricsParserTests.swift */, 100000000000000000000121 /* TierLabelTests.swift */, 100000000000000000000122 /* AccompanimentDedupTests.swift */); path = HAoKaraokeTests; sourceTree = "<group>"; };
+		100000000000000000000017 /* HAoKaraokeTests */ = {isa = PBXGroup; children = (100000000000000000000038 /* HAoKaraokeTests.swift */, 100000000000000000000120 /* LyricsParserTests.swift */, 100000000000000000000121 /* TierLabelTests.swift */, 100000000000000000000122 /* AccompanimentDedupTests.swift */, 100000000000000000000126 /* PitchTrackerTests.swift */); path = HAoKaraokeTests; sourceTree = "<group>"; };
 		100000000000000000000018 /* Products */ = {isa = PBXGroup; children = (100000000000000000000020 /* HAoKaraoke.app */, 100000000000000000000021 /* HAoKaraokeTests.xctest */); name = Products; sourceTree = "<group>"; };
 		100000000000000000000100 /* Core */ = {isa = PBXGroup; children = (100000000000000000000101 /* Accompaniment */, 100000000000000000000102 /* Lyrics */, 100000000000000000000103 /* Recording */); path = Core; sourceTree = "<group>"; };
 		100000000000000000000101 /* Accompaniment */ = {isa = PBXGroup; children = (100000000000000000000110 /* AccompanimentModels.swift */, 100000000000000000000111 /* EAPICrypto.swift */, 100000000000000000000112 /* NetEaseAccompaniment.swift */, 100000000000000000000113 /* KugouAccompaniment.swift */, 100000000000000000000114 /* AccompanimentService.swift */); path = Accompaniment; sourceTree = "<group>"; };
 		100000000000000000000102 /* Lyrics */ = {isa = PBXGroup; children = (100000000000000000000115 /* LyricsParser.swift */, 100000000000000000000116 /* LyricsService.swift */); path = Lyrics; sourceTree = "<group>"; };
-		100000000000000000000103 /* Recording */ = {isa = PBXGroup; children = (100000000000000000000117 /* KaraokeSession.swift */, 100000000000000000000118 /* RecordingsStore.swift */); path = Recording; sourceTree = "<group>"; };
+		100000000000000000000103 /* Recording */ = {isa = PBXGroup; children = (100000000000000000000117 /* KaraokeSession.swift */, 100000000000000000000118 /* RecordingsStore.swift */, 100000000000000000000125 /* PitchTracker.swift */); path = Recording; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -99,8 +103,8 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		100000000000000000000050 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000040 /* HAoKaraokeApp.swift in Sources */, 100000000000000000000041 /* ContentView.swift in Sources */, 100000000000000000000042 /* SingView.swift in Sources */, 100000000000000000000043 /* RecordingsView.swift in Sources */, 100000000000000000000044 /* ProfileView.swift in Sources */, 100000000000000000000130 /* AccompanimentModels.swift in Sources */, 100000000000000000000131 /* EAPICrypto.swift in Sources */, 100000000000000000000132 /* NetEaseAccompaniment.swift in Sources */, 100000000000000000000133 /* KugouAccompaniment.swift in Sources */, 100000000000000000000134 /* AccompanimentService.swift in Sources */, 100000000000000000000135 /* LyricsParser.swift in Sources */, 100000000000000000000136 /* LyricsService.swift in Sources */, 100000000000000000000137 /* KaraokeSession.swift in Sources */, 100000000000000000000138 /* RecordingsStore.swift in Sources */, 100000000000000000000139 /* SearchView.swift in Sources */, 100000000000000000000144 /* CoverTile.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
-		100000000000000000000053 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000046 /* HAoKaraokeTests.swift in Sources */, 100000000000000000000140 /* LyricsParserTests.swift in Sources */, 100000000000000000000141 /* TierLabelTests.swift in Sources */, 100000000000000000000142 /* AccompanimentDedupTests.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000050 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000040 /* HAoKaraokeApp.swift in Sources */, 100000000000000000000041 /* ContentView.swift in Sources */, 100000000000000000000042 /* SingView.swift in Sources */, 100000000000000000000043 /* RecordingsView.swift in Sources */, 100000000000000000000044 /* ProfileView.swift in Sources */, 100000000000000000000130 /* AccompanimentModels.swift in Sources */, 100000000000000000000131 /* EAPICrypto.swift in Sources */, 100000000000000000000132 /* NetEaseAccompaniment.swift in Sources */, 100000000000000000000133 /* KugouAccompaniment.swift in Sources */, 100000000000000000000134 /* AccompanimentService.swift in Sources */, 100000000000000000000135 /* LyricsParser.swift in Sources */, 100000000000000000000136 /* LyricsService.swift in Sources */, 100000000000000000000137 /* KaraokeSession.swift in Sources */, 100000000000000000000138 /* RecordingsStore.swift in Sources */, 100000000000000000000139 /* SearchView.swift in Sources */, 100000000000000000000144 /* CoverTile.swift in Sources */, 100000000000000000000145 /* PitchTracker.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
+		100000000000000000000053 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000046 /* HAoKaraokeTests.swift in Sources */, 100000000000000000000140 /* LyricsParserTests.swift in Sources */, 100000000000000000000141 /* TierLabelTests.swift in Sources */, 100000000000000000000142 /* AccompanimentDedupTests.swift in Sources */, 100000000000000000000146 /* PitchTrackerTests.swift in Sources */); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
