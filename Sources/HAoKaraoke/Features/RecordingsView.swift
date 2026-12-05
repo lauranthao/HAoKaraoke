@@ -120,7 +120,7 @@ private struct RecordingRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                Text(recording.date.formatted(date: .abbreviated, time: .short))
+                Text(recording.date.formatted(date: .abbreviated, time: .shortened))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
