@@ -14,6 +14,12 @@ struct SingView: View {
 
             Divider()
 
+            if session.duration > 0 {
+                progressBar
+
+                Divider()
+            }
+
             lyricsArea
 
             Divider()
@@ -31,7 +37,8 @@ struct SingView: View {
     }
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 12) {
+            CoverTile(title: resolved.track.title, size: 64)
             VStack(alignment: .leading, spacing: 2) {
                 Text(resolved.track.title)
                     .font(.headline)
@@ -51,6 +58,27 @@ struct SingView: View {
             }
         }
         .padding()
+    }
+
+    private var progressBar: some View {
+        VStack(spacing: 4) {
+            ProgressView(value: min(session.currentTime, session.duration), total: session.duration)
+                .progressViewStyle(.linear)
+            HStack {
+                Text(formatTime(session.currentTime))
+                Spacer()
+                Text("-\(formatTime(max(0, session.duration - session.currentTime)))")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal)
+        .padding(.top, 8)
+    }
+
+    private func formatTime(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds))
+        return String(format: "%d:%02d", total / 60, total % 60)
     }
 
     @ViewBuilder
@@ -127,6 +155,8 @@ struct SingView: View {
             Stepper("变调 \(session.pitchSemitones > 0 ? "+" : "")\(session.pitchSemitones)", value: $session.pitchSemitones, in: -6...6)
         }
         .padding()
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .padding(.horizontal)
         .disabled(session.state == .loading || session.state == .idle)
     }
 
@@ -159,6 +189,12 @@ struct SingView: View {
                     .foregroundStyle(.white)
                 }
                 .disabled(session.state == .loading || session.state == .idle || session.state == .finished)
+            }
+
+            if session.state == .recording {
+                Text("正在录音 \(formatTime(session.currentTime))")
+                    .font(.caption)
+                    .foregroundStyle(.red)
             }
 
             if session.state == .finished, let recording = session.savedRecording {

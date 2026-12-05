@@ -1,16 +1,49 @@
 import SwiftUI
 
+/// 我的：作品统计 + 关于。一个人用，不登录，录音只存本机。
 struct ProfileView: View {
+    @StateObject private var store = RecordingsStore.shared
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("我的")
-                    .font(.system(size: 34, weight: .bold))
-                Text("设置和关于都在这里。")
-                    .foregroundStyle(.secondary)
+        NavigationStack {
+            List {
+                Section("作品") {
+                    HStack {
+                        Text("作品")
+                        Spacer()
+                        Text("\(store.recordings.count) 首")
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("总时长")
+                        Spacer()
+                        Text(totalDurationText)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Section("关于") {
+                    HStack {
+                        Text("版本")
+                        Spacer()
+                        Text("0.1.0 (2)")
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("伴奏来源")
+                        Spacer()
+                        Text("网易音乐、酷狗音乐")
+                            .foregroundStyle(.secondary)
+                    }
+                } footer: {
+                    Text("一个人用，不登录、不上传，录音只存在本机。")
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
+            .navigationTitle("我的")
         }
+    }
+
+    private var totalDurationText: String {
+        let total = store.recordings.reduce(0) { $0 + $1.durationSeconds }
+        return String(format: "%d:%02d", Int(total) / 60, Int(total) % 60)
     }
 }

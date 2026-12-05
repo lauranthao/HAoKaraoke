@@ -45,70 +45,20 @@ final class SearchViewModel: ObservableObject {
 struct SearchView: View {
     @StateObject private var viewModel = SearchViewModel()
 
+    private let examples = ["海阔天空", "孤勇者", "晴天"]
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                HStack {
-                    TextField("搜歌名，找伴奏", text: $viewModel.query)
-                        .textFieldStyle(.roundedBorder)
-                        .submitLabel(.search)
-                        .onSubmit {
-                            Task { await viewModel.search() }
-                        }
-                    Button("搜") {
-                        Task { await viewModel.search() }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(viewModel.query.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-                .padding()
+                searchBar
 
                 if viewModel.isSearching {
                     ProgressView("正在找伴奏…")
                         .padding(.top, 40)
                 } else if viewModel.results.isEmpty {
-                    VStack(spacing: 8) {
-                        Text("搜一首歌，唱它的伴奏")
-                            .font(.headline)
-                        Text("伴奏来自网易和酷狗，点一首就开唱")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        if let message = viewModel.errorMessage {
-                            Text(message)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .padding(.top, 8)
-                        }
-                    }
-                    .padding(.top, 40)
+                    emptyState
                 } else {
-                    List(viewModel.results) { track in
-                        Button {
-                            Task { await viewModel.sing(track: track) }
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(track.title)
-                                        .font(.headline)
-                                        .foregroundStyle(.primary)
-                                    Text(track.artist)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                if viewModel.resolvingTrackID == track.id {
-                                    ProgressView()
-                                } else {
-                                    Text(track.source == .netease ? "网易" : "酷狗")
-                                        .font(.caption)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(.quaternary, in: Capsule())
-                                }
-                            }
-                        }
-                    }
-                    .listStyle(.plain)
+                    resultsList
                 }
             }
             .navigationTitle("唱歌")
@@ -124,5 +74,101 @@ struct SearchView: View {
                 Text(viewModel.errorMessage ?? "")
             }
         }
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("搜歌名，找伴奏", text: $viewModel.query)
+                    .submitLabel(.search)
+                    .onSubmit {
+                        Task { await viewModel.search() }
+                    }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(.quaternary, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Button("搜") {
+                Task { await viewModel.search() }
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .disabled(viewModel.query.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+        .padding()
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .fill(.quaternary)
+                    .frame(width: 96, height: 96)
+                Image(systemName: "mic.fill")
+                    .font(.system(size: 40))
+                    .foregroundStyle(.secondary)
+            }
+            VStack(spacing: 6) {
+                Text("搜一首歌，唱它的伴奏")
+                    .font(.headline)
+                Text("伴奏来自网易和酷狗，点一首就开唱")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            if let message = viewModel.errorMessage {
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 8)
+            }
+            HStack(spacing: 8) {
+                ForEach(examples, id: \.self) { name in
+                    Button(name) {
+                        viewModel.query = name
+                        Task { await viewModel.search() }
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                }
+            }
+        }
+        .padding(.top, 48)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var resultsList: some View {
+        List(viewModel.results) { track in
+            Button {
+                Task { await viewModel.sing(track: track) }
+            } label: {
+                HStack(spacing: 12) {
+                    CoverTile(title: track.title, size: 56)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(track.title)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Text(track.album.map { "\(track.artist) · \($0)" } ?? track.artist)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    if viewModel.resolvingTrackID == track.id {
+                        ProgressView()
+                    } else {
+                        Text(track.source == .netease ? "网易" : "酷狗")
+                            .font(.caption)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(.quaternary, in: Capsule())
+                    }
+                }
+            }
+        }
+        .listStyle(.plain)
     }
 }

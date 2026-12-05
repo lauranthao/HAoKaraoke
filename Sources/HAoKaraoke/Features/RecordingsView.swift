@@ -11,23 +11,39 @@ struct RecordingsView: View {
     var body: some View {
         NavigationStack {
             if store.recordings.isEmpty {
-                VStack(spacing: 8) {
-                    Text("还没有作品，去唱一首吧")
-                        .font(.headline)
-                    Text("唱完的录音会存在本机")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                VStack(spacing: 16) {
+                    ZStack {
+                        Circle()
+                            .fill(.quaternary)
+                            .frame(width: 96, height: 96)
+                        Image(systemName: "music.note.list")
+                            .font(.system(size: 40))
+                            .foregroundStyle(.secondary)
+                    }
+                    VStack(spacing: 6) {
+                        Text("还没有作品，去唱一首吧")
+                            .font(.headline)
+                        Text("唱完的录音会存在本机")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(store.recordings) { recording in
-                    RecordingRow(
-                        recording: recording,
-                        isPlaying: playingID == recording.id,
-                        fileURL: store.fileURL(for: recording),
-                        onTogglePlay: { togglePlay(recording) },
-                        onDelete: { deleting = recording }
-                    )
+                List {
+                    Section {
+                        ForEach(store.recordings) { recording in
+                            RecordingRow(
+                                recording: recording,
+                                isPlaying: playingID == recording.id,
+                                fileURL: store.fileURL(for: recording),
+                                onTogglePlay: { togglePlay(recording) },
+                                onDelete: { deleting = recording }
+                            )
+                        }
+                    } header: {
+                        Text("共 \(store.recordings.count) 首 · 总时长 \(totalDurationText)")
+                    }
                 }
                 .listStyle(.plain)
             }
@@ -77,6 +93,11 @@ struct RecordingsView: View {
             playingID = nil
         }
     }
+
+    private var totalDurationText: String {
+        let total = store.recordings.reduce(0) { $0 + $1.durationSeconds }
+        return String(format: "%d:%02d", Int(total) / 60, Int(total) % 60)
+    }
 }
 
 /// 一行作品。单独成 View，避免 List 行内容太复杂导致类型推断失败。
@@ -89,11 +110,7 @@ private struct RecordingRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Button(action: onTogglePlay) {
-                Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                    .font(.title2)
-            }
-            .buttonStyle(.plain)
+            CoverTile(title: recording.title, size: 52)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(recording.title)
@@ -109,6 +126,12 @@ private struct RecordingRow: View {
             }
 
             Spacer()
+
+            Button(action: onTogglePlay) {
+                Image(systemName: isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                    .font(.title2)
+            }
+            .buttonStyle(.plain)
 
             ShareLink(item: fileURL) {
                 Image(systemName: "square.and.arrow.up")
