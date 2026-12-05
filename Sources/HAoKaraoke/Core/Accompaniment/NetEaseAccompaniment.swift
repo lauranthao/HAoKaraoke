@@ -127,7 +127,7 @@ enum NetEaseAccompaniment {
             guard (dict["code"] as? Int) == 200 else { return [] }
             let playlist = dict["playlist"] as? [String: Any] ?? [:]
             let songs = playlist["tracks"] as? [[String: Any]] ?? []
-            let tracks = songs.prefix(20).compactMap { song in
+            let tracks: [AccompanimentTrack] = songs.prefix(20).compactMap { song in
                 guard let id = song["id"] as? Int,
                       let name = song["name"] as? String else { return nil }
                 let artists = (song["ar"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
