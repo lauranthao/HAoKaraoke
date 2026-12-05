@@ -277,22 +277,22 @@ final class KaraokeSession: ObservableObject {
     // MARK: - 效果
 
     private func applyReverb() {
-        guard let reverb = reverbNode else { return }
+        guard let node = reverbNode else { return }
         switch reverb {
         case .none:
-            reverb.bypass = true
+            node.bypass = true
         case .ktv:
-            reverb.bypass = false
-            reverb.loadFactoryPreset(.mediumRoom)
-            reverb.wetDryMix = 40
+            node.bypass = false
+            node.loadFactoryPreset(.mediumRoom)
+            node.wetDryMix = 40
         case .hall:
-            reverb.bypass = false
-            reverb.loadFactoryPreset(.largeHall)
-            reverb.wetDryMix = 60
+            node.bypass = false
+            node.loadFactoryPreset(.largeHall)
+            node.wetDryMix = 60
         case .theatre:
-            reverb.bypass = false
-            reverb.loadFactoryPreset(.cathedral)
-            reverb.wetDryMix = 70
+            node.bypass = false
+            node.loadFactoryPreset(.cathedral)
+            node.wetDryMix = 70
         }
     }
 
