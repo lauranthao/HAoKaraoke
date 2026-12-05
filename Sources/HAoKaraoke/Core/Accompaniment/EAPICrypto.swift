@@ -47,6 +47,11 @@ enum EAPICrypto {
         guard let keyData = key.data(using: .utf8), keyData.count == kCCKeySizeAES128 else { return nil }
         var output = Data(count: data.count + kCCBlockSizeAES128)
         var moved = 0
+        // 长度先取到局部变量：withUnsafeBytes 闭包里再读原 Data 的 count
+        // 会和独占访问冲突（构建 #3 的错）。
+        let dataLength = data.count
+        let keyLength = keyData.count
+        let outputLength = output.count
         let status = output.withUnsafeMutableBytes { outputPtr in
             data.withUnsafeBytes { dataPtr in
                 keyData.withUnsafeBytes { keyPtr in
@@ -54,10 +59,10 @@ enum EAPICrypto {
                         operation,
                         CCAlgorithm(kCCAlgorithmAES),
                         CCOptions(kCCOptionPKCS7Padding | kCCOptionECBMode),
-                        keyPtr.baseAddress, keyData.count,
+                        keyPtr.baseAddress, keyLength,
                         nil,
-                        dataPtr.baseAddress, data.count,
-                        outputPtr.baseAddress, output.count,
+                        dataPtr.baseAddress, dataLength,
+                        outputPtr.baseAddress, outputLength,
                         &moved
                     )
                 }
