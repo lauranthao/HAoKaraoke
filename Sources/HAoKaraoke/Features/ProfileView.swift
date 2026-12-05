@@ -21,7 +21,7 @@ struct ProfileView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                Section("关于") {
+                Section {
                     HStack {
                         Text("版本")
                         Spacer()
@@ -34,6 +34,8 @@ struct ProfileView: View {
                         Text("网易音乐、酷狗音乐")
                             .foregroundStyle(.secondary)
                     }
+                } header: {
+                    Text("关于")
                 } footer: {
                     Text("一个人用，不登录、不上传，录音只存在本机。")
                 }
