@@ -11,6 +11,7 @@ final class AccompanimentDedupTests: XCTestCase {
             title: "稻香 (伴奏)",
             artist: singer,
             album: nil,
+            coverURL: nil,
             remoteID: hash,
             albumID: nil,
             hashes: hashes
