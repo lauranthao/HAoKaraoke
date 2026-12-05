@@ -24,6 +24,12 @@ enum AudioTier: String, CaseIterable {
     }
 }
 
+/// 榜单：名字 + 网易歌单 id。id 现场从 /api/toplist 按名字发现，不写死——网易改过 id。
+struct Chart: Identifiable, Equatable {
+    let id: Int
+    let name: String
+}
+
 /// 伴奏曲目：一条可唱的伴奏。来源、演唱者、版本名都要标清。
 struct AccompanimentTrack: Identifiable, Equatable {
     enum Source: String {

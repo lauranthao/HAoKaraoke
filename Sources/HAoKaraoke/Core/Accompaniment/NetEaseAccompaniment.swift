@@ -74,6 +74,62 @@ enum NetEaseAccompaniment {
         return (url, br, level, type)
     }
 
+    /// 榜单：先拉 /api/toplist 按名字找榜（id 现场发现，不写死），
+    /// 找不到或拉不到时用已知的 id 兜底。
+    static func charts() async -> [Chart] {
+        do {
+            let dict = try await post(path: "/toplist", payload: [:])
+            guard (dict["code"] as? Int) == 200 else { return fallbackCharts }
+            let list = dict["list"] as? [[String: Any]] ?? []
+            let wanted = ["飙升榜", "热歌榜", "新歌榜"]
+            var found: [Chart] = []
+            for name in wanted {
+                if let item = list.first(where: { ($0["name"] as? String) == name }),
+                   let id = item["id"] as? Int {
+                    found.append(Chart(id: id, name: name))
+                }
+            }
+            return found.isEmpty ? fallbackCharts : found
+        } catch {
+            return fallbackCharts
+        }
+    }
+
+    /// 兜底榜单 id：公开文档里的常见值，现场发现失败时才用。
+    private static let fallbackCharts = [
+        Chart(id: 19723756, name: "飙升榜"),
+        Chart(id: 3778678, name: "热歌榜"),
+        Chart(id: 3779629, name: "新歌榜"),
+    ]
+
+    /// 取榜单里的歌（原唱版，点 K 歌时再按歌名找伴奏）。拿不到返回空数组，调用方明说。
+    static func chartTracks(chartID: Int) async -> [AccompanimentTrack] {
+        do {
+            let dict = try await post(path: "/v3/playlist/detail", payload: ["id": chartID])
+            guard (dict["code"] as? Int) == 200 else { return [] }
+            let playlist = dict["playlist"] as? [String: Any] ?? [:]
+            let songs = playlist["tracks"] as? [[String: Any]] ?? []
+            return songs.prefix(20).compactMap { song in
+                guard let id = song["id"] as? Int,
+                      let name = song["name"] as? String else { return nil }
+                let artists = (song["ar"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
+                let album = (song["al"] as? [String: Any])?["name"] as? String
+                return AccompanimentTrack(
+                    id: "netease:\(id)",
+                    source: .netease,
+                    title: name,
+                    artist: artists.joined(separator: " / "),
+                    album: album,
+                    remoteID: "\(id)",
+                    albumID: nil,
+                    hashes: [:]
+                )
+            }
+        } catch {
+            return []
+        }
+    }
+
     /// 取原唱地址：搜歌名（不带“伴奏”），取第一条名字里不含“伴奏”的原唱，再按档位取地址。
     /// 拿不到就返回 nil——调用方明说，不进假原唱。
     static func resolveOriginalURL(title: String, artist: String) async -> URL? {
