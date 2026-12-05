@@ -50,6 +50,7 @@ final class PickedQueue: ObservableObject {
         let title: String
         let artist: String
         let album: String?
+        let coverURL: String?
         let remoteID: String
 
         init(track: AccompanimentTrack) {
@@ -57,12 +58,14 @@ final class PickedQueue: ObservableObject {
             title = track.title
             artist = track.artist
             album = track.album
+            coverURL = track.coverURL?.absoluteString
             remoteID = track.remoteID
         }
 
         var track: AccompanimentTrack {
             AccompanimentTrack(
                 id: id, source: .netease, title: title, artist: artist, album: album,
+                coverURL: coverURL.flatMap(URL.init(string:)),
                 remoteID: remoteID, albumID: nil, hashes: [:]
             )
         }

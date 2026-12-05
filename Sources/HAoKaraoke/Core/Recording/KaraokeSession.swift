@@ -113,6 +113,7 @@ final class KaraokeSession: ObservableObject {
             if lyrics == nil {
                 lyricsMessage = "这首歌没有歌词"
             }
+            tearDownEngine()
             try setupEngine(audioFormat: audioFile.processingFormat)
             pitchTracker.setCurrentTimeProvider { [weak self] in self?.currentTime ?? 0 }
             state = .ready
@@ -129,10 +130,23 @@ final class KaraokeSession: ObservableObject {
         if FileManager.default.fileExists(atPath: localURL.path) {
             return localURL
         }
-        let (tmpURL, _) = try await URLSession.shared.download(from: url)
-        try? FileManager.default.removeItem(at: localURL)
-        try FileManager.default.moveItem(at: tmpURL, to: localURL)
-        return localURL
+        // 音频文件下载也会被服务器中途断开（和 EAPI 一样的毛病），重试 3 次。
+        // 没重试时约两成的歌第一次下不到，表现就是“有些歌唱不了”。
+        var lastError: Error?
+        for attempt in 0..<3 {
+            do {
+                let (tmpURL, _) = try await URLSession.shared.download(from: url)
+                try? FileManager.default.removeItem(at: localURL)
+                try FileManager.default.moveItem(at: tmpURL, to: localURL)
+                return localURL
+            } catch {
+                lastError = error
+                if attempt < 2 {
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                }
+            }
+        }
+        throw lastError ?? URLError(.unknown)
     }
 
     private func setupEngine(audioFormat: AVAudioFormat) throws {
@@ -197,6 +211,14 @@ final class KaraokeSession: ObservableObject {
             return
         }
         guard state == .ready else { return }
+        if let engine, !engine.isRunning {
+            do {
+                try engine.start()
+            } catch {
+                errorMessage = "播放启动失败：\(error.localizedDescription)"
+                return
+            }
+        }
         if !scheduled {
             player.scheduleFile(file, at: nil) { [weak self] in
                 Task { @MainActor in self?.songDidFinish() }
@@ -425,7 +447,9 @@ final class KaraokeSession: ObservableObject {
 
     // MARK: - 杂项
 
-    func teardown() {
+    /// 停掉当前引擎（再唱一次/重进唱歌页时先拆旧引擎再建新的，
+    /// 不然两个引擎两个麦克风 tap 同时跑）。
+    private func tearDownEngine() {
         stopTimer()
         playerNode?.stop()
         engine?.stop()
@@ -433,11 +457,15 @@ final class KaraokeSession: ObservableObject {
         mixSlot.set(nil)
         drySlot.set(nil)
         pitchTracker.isActive = false
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         engine = nil
         playerNode = nil
         pitchNode = nil
         reverbNode = nil
+    }
+
+    func teardown() {
+        tearDownEngine()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private func requestRecordPermission() async -> Bool {

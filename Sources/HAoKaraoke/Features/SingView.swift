@@ -38,19 +38,38 @@ struct SingView: View {
                         .padding(.bottom, 8)
                 }
 
+                if let message = session.errorMessage, session.state != .idle {
+                    Text(message)
+                        .font(.subheadline)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .padding(.bottom, 8)
+                }
+
                 bottomControls
 
                 songProgress
             }
         }
         .task {
-            await session.prepare(resolved: resolved)
+            await startSinging()
         }
         .onDisappear {
             session.teardown()
         }
         .sheet(isPresented: $showTuning) {
             tuningSheet
+        }
+    }
+
+    /// 进唱歌页就开唱（全民K歌就是这样：点一首歌，进来就在唱）：
+    /// 伴奏下好立刻开始录；没给麦克风权限就只放伴奏，别静着。
+    /// 之前是准备完停在那等用户自己点中间按钮，很多人不知道要点，报“没声音”。
+    private func startSinging() async {
+        await session.prepare(resolved: resolved)
+        guard session.state == .ready else { return }
+        await session.startRecording()
+        if session.state == .ready {
+            session.togglePlay()
         }
     }
 
@@ -63,7 +82,7 @@ struct SingView: View {
                 colors: [c1.opacity(0.6), Color.black, c2.opacity(0.4)],
                 startPoint: .top, endPoint: .bottom
             )
-            CoverTile(title: resolved.track.title, size: 420)
+            CoverTile(title: resolved.track.title, size: 420, coverURL: resolved.track.coverURL)
                 .blur(radius: 60)
                 .opacity(0.25)
         }
@@ -241,7 +260,7 @@ struct SingView: View {
                 .font(.subheadline)
                 .foregroundStyle(.white.opacity(0.85))
             Button("再唱一次") {
-                Task { await session.prepare(resolved: resolved) }
+                Task { await startSinging() }
             }
             .buttonStyle(.bordered)
             .tint(.white)

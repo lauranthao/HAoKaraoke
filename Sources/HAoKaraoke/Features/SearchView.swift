@@ -206,7 +206,7 @@ struct SearchView: View {
                     Task { await viewModel.sing(track: last) }
                 } label: {
                     HStack(spacing: 12) {
-                        CoverTile(title: last.title, size: 56)
+                        CoverTile(title: last.title, size: 56, coverURL: last.coverURL)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(last.title)
                                 .font(.headline)
@@ -309,7 +309,7 @@ struct SearchView: View {
                         .foregroundStyle(rank <= 3 ? .red : .secondary)
                         .frame(width: 20)
                 }
-                CoverTile(title: track.title, size: 56)
+                CoverTile(title: track.title, size: 56, coverURL: track.coverURL)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(track.title)
                         .font(.headline)

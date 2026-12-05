@@ -25,7 +25,7 @@ struct ProfileView: View {
                     HStack {
                         Text("版本")
                         Spacer()
-                        Text("0.1.0 (4)")
+                        Text("0.1.0 (5)")
                             .foregroundStyle(.secondary)
                     }
                     HStack {

@@ -7,7 +7,7 @@ enum NetEaseAccompaniment {
     private static let host = "interface.music.163.com"
     private static let deviceIDKey = "karaoke.netease.deviceId"
 
-    /// 搜歌。query 里已经带“伴奏”两个字；accompanimentOnly 为真时结果再按名字里含“伴奏”过滤一次。
+    /// 搜歌。query 里已经带“伴奏”两个字；accompanimentOnly 为真时结果再按伴奏版本名过滤一次。
     /// 歌词回落原唱时用 accompanimentOnly: false。
     static func search(query: String, accompanimentOnly: Bool = true) async throws -> [AccompanimentTrack] {
         let payload: [String: Any] = [
@@ -24,21 +24,39 @@ enum NetEaseAccompaniment {
         for song in songs {
             guard let id = song["id"] as? Int,
                   let name = song["name"] as? String,
-                  !accompanimentOnly || name.contains("伴奏") else { continue }
+                  !accompanimentOnly || isAccompanimentName(name) else { continue }
             let artists = (song["ar"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
-            let album = (song["al"] as? [String: Any])?["name"] as? String
+            let albumDict = song["al"] as? [String: Any]
+            let album = albumDict?["name"] as? String
+            let coverURL = (albumDict?["picUrl"] as? String).flatMap(URL.init(string:))
             tracks.append(AccompanimentTrack(
                 id: "netease:\(id)",
                 source: .netease,
                 title: name,
                 artist: artists.joined(separator: " / "),
                 album: album,
+                coverURL: coverURL,
                 remoteID: "\(id)",
                 albumID: nil,
                 hashes: [:]
             ))
         }
-        return tracks
+        return dedup(tracks)
+    }
+
+    /// 伴奏版本名：除了“伴奏”，KTV 版、纯音乐、Instrumental 也是能唱的伴奏，
+    /// 只认“伴奏”两个字会漏掉不少歌。
+    private static func isAccompanimentName(_ name: String) -> Bool {
+        if name.contains("伴奏") || name.contains("KTV") || name.contains("纯音乐") { return true }
+        let lower = name.lowercased()
+        return lower.contains("instrumental") || lower.contains("(inst") || lower.contains("inst.")
+    }
+
+    /// 按 id 去重（第一条为准）：搜索/榜单里同一首歌出现两次时，
+    /// SwiftUI ForEach 会因重复 id 闪退，去重是防闪退的底线。
+    private static func dedup(_ tracks: [AccompanimentTrack]) -> [AccompanimentTrack] {
+        var seen = Set<String>()
+        return tracks.filter { seen.insert($0.id).inserted }
     }
 
     /// 取歌词：行级 lrc + 逐字 yrc。任一为空字符串都算没有。
@@ -109,22 +127,26 @@ enum NetEaseAccompaniment {
             guard (dict["code"] as? Int) == 200 else { return [] }
             let playlist = dict["playlist"] as? [String: Any] ?? [:]
             let songs = playlist["tracks"] as? [[String: Any]] ?? []
-            return songs.prefix(20).compactMap { song in
+            let tracks = songs.prefix(20).compactMap { song in
                 guard let id = song["id"] as? Int,
                       let name = song["name"] as? String else { return nil }
                 let artists = (song["ar"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
-                let album = (song["al"] as? [String: Any])?["name"] as? String
+                let albumDict = song["al"] as? [String: Any]
+                let album = albumDict?["name"] as? String
+                let coverURL = (albumDict?["picUrl"] as? String).flatMap(URL.init(string:))
                 return AccompanimentTrack(
                     id: "netease:\(id)",
                     source: .netease,
                     title: name,
                     artist: artists.joined(separator: " / "),
                     album: album,
+                    coverURL: coverURL,
                     remoteID: "\(id)",
                     albumID: nil,
                     hashes: [:]
                 )
             }
+            return dedup(tracks)
         } catch {
             return []
         }

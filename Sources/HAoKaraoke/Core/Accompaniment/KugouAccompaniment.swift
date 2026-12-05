@@ -37,6 +37,7 @@ enum KugouAccompaniment {
                 title: name,
                 artist: (song["singername"] as? String) ?? "",
                 album: nil,
+                coverURL: nil,
                 remoteID: hash,
                 albumID: albumID,
                 hashes: hashes

@@ -42,6 +42,8 @@ struct AccompanimentTrack: Identifiable, Equatable {
     let title: String
     let artist: String
     let album: String?
+    /// 专辑封面实图（网易 al.picUrl）：有就显示实图，没有才用渐变占位。
+    let coverURL: URL?
     /// 网易曲目 id / 酷狗 hash，取地址时用。
     let remoteID: String
     /// 酷狗：专辑 id，取地址时用。
