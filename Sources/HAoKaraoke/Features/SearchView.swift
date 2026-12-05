@@ -226,7 +226,7 @@ struct SearchView: View {
                                 .fontWeight(.semibold)
                                 .padding(.horizontal, 14)
                                 .padding(.vertical, 7)
-                                .background(.accentColor, in: Capsule())
+                                .background(Color.accentColor, in: Capsule())
                                 .foregroundStyle(.white)
                         }
                     }
@@ -329,7 +329,7 @@ struct SearchView: View {
                         .fontWeight(.semibold)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .background(.accentColor, in: Capsule())
+                        .background(Color.accentColor, in: Capsule())
                         .foregroundStyle(.white)
                 }
             }
