@@ -1,0 +1,164 @@
+import Foundation
+
+/// 网易伴奏：EAPI 搜“歌名 伴奏” + 取地址（Phase 1 全链路验通）。
+/// 实测天花板是 320k MP3：要 lossless/hires 服务器悄悄降档给 320k，
+/// 所以档位一律按返回的 level/br 标，绝不按要的档位标。
+enum NetEaseAccompaniment {
+    private static let host = "interface.music.163.com"
+    private static let deviceIDKey = "karaoke.netease.deviceId"
+
+    /// 搜歌。query 里已经带“伴奏”两个字；accompanimentOnly 为真时结果再按名字里含“伴奏”过滤一次。
+    /// 歌词回落原唱时用 accompanimentOnly: false。
+    static func search(query: String, accompanimentOnly: Bool = true) async throws -> [AccompanimentTrack] {
+        let payload: [String: Any] = [
+            "s": query,
+            "type": 1,
+            "limit": 10,
+            "offset": 0,
+            "total": true,
+        ]
+        let dict = try await post(path: "/cloudsearch/pc", payload: payload)
+        guard (dict["code"] as? Int) == 200 else { throw AccompanimentError.invalidResponse }
+        let songs = (dict["result"] as? [String: Any])?["songs"] as? [[String: Any]] ?? []
+        var tracks: [AccompanimentTrack] = []
+        for song in songs {
+            guard let id = song["id"] as? Int,
+                  let name = song["name"] as? String,
+                  !accompanimentOnly || name.contains("伴奏") else { continue }
+            let artists = (song["ar"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
+            let album = (song["al"] as? [String: Any])?["name"] as? String
+            tracks.append(AccompanimentTrack(
+                id: "netease:\(id)",
+                source: .netease,
+                title: name,
+                artist: artists.joined(separator: " / "),
+                album: album,
+                remoteID: "\(id)",
+                albumID: nil,
+                hashes: [:]
+            ))
+        }
+        return tracks
+    }
+
+    /// 取歌词：行级 lrc + 逐字 yrc。任一为空字符串都算没有。
+    /// 端口未在 Phase 1 实测过，v1 按 EAPI 通用格式走，真机上以实际返回为准。
+    static func lyrics(trackID: Int) async throws -> (lrc: String, yrc: String)? {
+        let payload: [String: Any] = ["id": trackID, "lv": -1, "kv": -1, "tv": -1]
+        let dict = try await post(path: "/song/lyric", payload: payload)
+        guard (dict["code"] as? Int) == 200 else { return nil }
+        let lrc = (dict["lrc"] as? [String: Any])?["lyric"] as? String ?? ""
+        let yrc = (dict["yrc"] as? [String: Any])?["lyric"] as? String ?? ""
+        guard !lrc.isEmpty || !yrc.isEmpty else { return nil }
+        return (lrc, yrc)
+    }
+
+    /// 按档位取地址。返回 nil 表示这一档拿不到地址（404 或空地址）。
+    static func playableURL(trackID: Int, tier: AudioTier) async throws -> (url: URL, br: Int, level: String, type: String)? {
+        let payload: [String: Any] = [
+            "ids": "[\(trackID)]",
+            "level": tier.neteaseLevel,
+            "encodeType": "flac",
+        ]
+        let dict = try await post(path: "/song/enhance/player/url/v1", payload: payload)
+        guard (dict["code"] as? Int) == 200 else { return nil }
+        let items = dict["data"] as? [[String: Any]] ?? []
+        guard let item = items.first,
+              (item["code"] as? Int) == 200,
+              let urlString = item["url"] as? String,
+              !urlString.isEmpty,
+              let url = URL(string: urlString) else { return nil }
+        let br = item["br"] as? Int ?? 0
+        let level = item["level"] as? String ?? tier.neteaseLevel
+        let type = item["type"] as? String ?? ""
+        return (url, br, level, type)
+    }
+
+    /// 从高档往低档试，拿到能播的地址就停。全部档位都拿不到时返回 nil。
+    static func resolveBestURL(track: AccompanimentTrack) async -> ResolvedAccompaniment? {
+        guard let trackID = Int(track.remoteID) else { return nil }
+        for tier in AudioTier.tryOrder {
+            do {
+                if let result = try await playableURL(trackID: trackID, tier: tier) {
+                    return ResolvedAccompaniment(
+                        track: track,
+                        url: result.url,
+                        qualityLabel: QualityLabel.label(br: result.br, level: result.level, type: result.type),
+                        requestedTier: tier
+                    )
+                }
+            } catch {
+                // 这一档失败就试下一档；全部档位失败在最后返回 nil。
+                continue
+            }
+        }
+        return nil
+    }
+
+    // MARK: - EAPI POST
+
+    private static func post(path: String, payload: [String: Any]) async throws -> [String: Any] {
+        var fullPayload = payload
+        fullPayload["header"] = [
+            "os": "pc",
+            "appver": "8.0.0",
+            "osver": "16.2",
+            "deviceId": deviceID,
+            "versioncode": "140",
+            "buildver": "1",
+            "resolution": "1920x1080",
+            "channel": "distribution",
+            "requestId": "1_0001",
+            "__csrf": "",
+        ]
+        fullPayload["e_r"] = false
+        let apiPath = "/api" + path
+        guard let params = EAPICrypto.params(apiPath: apiPath, payload: fullPayload) else {
+            throw AccompanimentError.invalidResponse
+        }
+        var request = URLRequest(url: URL(string: "https://\(host)/eapi\(path)")!)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue("https://music.163.com/", forHTTPHeaderField: "Referer")
+        request.setValue(
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+            forHTTPHeaderField: "User-Agent"
+        )
+        let body = "params=\(params)"
+        request.httpBody = body.data(using: .utf8)
+        let data = try await fetchWithRetry(request: request)
+        guard let dict = EAPICrypto.decodeResponse(data) else {
+            throw AccompanimentError.invalidResponse
+        }
+        return dict
+    }
+
+    /// 约两成请求会被服务器中途断开（这台服务器出口的常态），带重试。
+    private static func fetchWithRetry(request: URLRequest, attempts: Int = 3) async throws -> Data {
+        var lastError: Error?
+        for attempt in 0..<attempts {
+            do {
+                let (data, _) = try await URLSession.shared.data(for: request)
+                return data
+            } catch {
+                lastError = error
+                if error is URLError, attempt < attempts - 1 {
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                    continue
+                }
+                throw AccompanimentError.network(error)
+            }
+        }
+        throw AccompanimentError.network(lastError ?? URLError(.unknown))
+    }
+
+    private static var deviceID: String {
+        let defaults = UserDefaults.standard
+        if let stored = defaults.string(forKey: deviceIDKey), !stored.isEmpty {
+            return stored
+        }
+        let fresh = UUID().uuidString
+        defaults.set(fresh, forKey: deviceIDKey)
+        return fresh
+    }
+}
