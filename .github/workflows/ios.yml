@@ -1,0 +1,48 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26.2
+        run: |
+          if [ -d /Applications/Xcode_26.2.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.2.app
+          else
+            echo "Xcode 26.2 not installed; using the runner default. Available:"
+            ls -d /Applications/Xcode*.app || true
+          fi
+          xcodebuild -version
+      - name: Resolve Swift packages
+        run: |
+          # Always build/test by -scheme, never -target: a -target build
+          # never builds the SPM package targets first, so a C target's
+          # generated module map is missing and the Clang scan fails.
+          xcodebuild -resolvePackageDependencies \
+            -project HAoKaraoke.xcodeproj \
+            -scheme HAoKaraoke
+      - name: Build for simulator (unsigned)
+        run: |
+          xcodebuild -project HAoKaraoke.xcodeproj \
+            -scheme HAoKaraoke \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Run unit tests (simulator)
+        run: |
+          xcodebuild -project HAoKaraoke.xcodeproj \
+            -scheme HAoKaraoke \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            CODE_SIGNING_ALLOWED=NO \
+            test

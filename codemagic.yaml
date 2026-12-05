@@ -1,0 +1,108 @@
+# HAo K歌 — Codemagic workflows
+#
+# Two workflows:
+#   primary — resolve SPM, build for simulator (unsigned), run unit tests.
+#   ipa     — resolve SPM, build unsigned app (device, Release), package
+#             the IPA with package_ipa.py (Info.plist third, plain deflate
+#             — LCSign's shallow scan needs the main bundle up front).
+#
+# Lessons baked in (do not regress):
+# - Build by -scheme, never -target: a -target build never builds the SPM
+#   package targets first, so a C target's generated module map is missing
+#   and the Clang scan fails for every module.
+# - Resolve Swift packages before building, for the same reason.
+# - The scheme must stay shared: HAoKaraoke.xcodeproj/xcshareddata/xcschemes/.
+
+workflows:
+  primary:
+    name: Primary (build + tests)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: 26.2
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: master
+          include: true
+    scripts:
+      - name: Resolve Swift packages
+        script: |
+          #!/usr/bin/env bash
+          set -e
+          xcodebuild -resolvePackageDependencies \
+            -project HAoKaraoke.xcodeproj \
+            -scheme HAoKaraoke
+      - name: Build for simulator (unsigned)
+        script: |
+          #!/usr/bin/env bash
+          set -e
+          # Build by -scheme (not -target): -target never builds the SPM
+          # package targets first.
+          xcodebuild -project HAoKaraoke.xcodeproj \
+            -scheme HAoKaraoke \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Run unit tests (simulator)
+        script: |
+          #!/usr/bin/env bash
+          set -e
+          xcodebuild -project HAoKaraoke.xcodeproj \
+            -scheme HAoKaraoke \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
+            CODE_SIGNING_ALLOWED=NO \
+            test
+  ipa:
+    name: IPA (device Release, unsigned)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: 26.2
+    scripts:
+      - name: Resolve Swift packages
+        script: |
+          #!/usr/bin/env bash
+          set -e
+          xcodebuild -resolvePackageDependencies \
+            -project HAoKaraoke.xcodeproj \
+            -scheme HAoKaraoke
+      - name: Build unsigned app (device, Release)
+        script: |
+          #!/usr/bin/env bash
+          set -e
+          xcodebuild -project HAoKaraoke.xcodeproj \
+            -scheme HAoKaraoke \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO
+      - name: Package IPA
+        script: |
+          #!/usr/bin/env bash
+          set -e
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -1)
+          test -n "$APP_PATH" || { echo "HAoKaraoke.app not found under build/Build/Products/Release-iphoneos"; exit 1; }
+          echo "App: $APP_PATH"
+          rm -rf Payload HAoKaraoke.ipa
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          # package_ipa.py writes Info.plist third, plain deflate, no extra
+          # fields, no data descriptors — LCSign's shallow scan needs the
+          # main bundle up front (see its header comment).
+          python3 package_ipa.py Payload HAoKaraoke.ipa
+          ls -lh HAoKaraoke.ipa
+          # Ship the same bytes as a .zip — an IPA is a zip — so the
+          # artifact is a plain downloadable file; rename back to .ipa
+          # after download.
+          cp HAoKaraoke.ipa HAoKaraoke-v0.1.0.zip
+          ls -lh HAoKaraoke-v0.1.0.zip
+    artifacts:
+      - HAoKaraoke-v0.1.0.zip
